@@ -1,0 +1,2 @@
+[2025-11-24T23:47:09.277+0000] {taskinstance.py:1159} INFO - Dependencies all met for dep_context=non-requeueable deps ti=<TaskInstance: global_water_consumption_etl.extract_data manual__2025-11-24T23:28:54.109662+00:00 [queued]>
+[2025-11-24T23:47:09.290+0000] {taskinstance.py:1159} INFO - Dependencies all met for dep_context=requeueable deps ti=<TaskInstance: global_water_consumption_etl.extract_data manual__2025-11-24T23:28:54.109662+00:00 [queued]>

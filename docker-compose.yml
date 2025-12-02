@@ -1,0 +1,77 @@
+version: '3.7'
+services:
+  postgres:
+    # Base de datos para los metadatos de Airflow
+    image: postgres:13
+    environment:
+      - POSTGRES_USER=airflow
+      - POSTGRES_PASSWORD=airflow
+      - POSTGRES_DB=airflow
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "5"
+    volumes:
+      - ./pg_data:/var/lib/postgresql/data # Persistencia de datos
+
+  # Airflow Scheduler
+  airflow-scheduler:
+    image: apache/airflow:2.7.3 # Usamos una versión estable
+    command: scheduler
+    depends_on:
+      - postgres
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=SequentialExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres/airflow
+      - AIRFLOW__WEBSERVER__SECRET_KEY=temporal_secret_key_change_me
+    volumes:
+      - ./dags:/opt/airflow/dags # Aquí irá tu archivo DAG
+      - ./logs:/opt/airflow/logs
+      - ./plugins:/opt/airflow/plugins
+      - ./include:/opt/airflow/include # Directorio para el CSV de datos raw
+    ports:
+      - "8080:8080" # El Webserver estará en el puerto 8080
+    healthcheck:
+      test: ["CMD-SHELL", "[ -f /opt/airflow/airflow-scheduler.pid ]"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Airflow Webserver (para ver el flujo y monitorear)
+  airflow-webserver:
+    image: apache/airflow:2.7.3
+    command: webserver
+    depends_on:
+      - postgres
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=SequentialExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres/airflow
+      - AIRFLOW__WEBSERVER__SECRET_KEY=temporal_secret_key_change_me
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./logs:/opt/airflow/logs
+      - ./plugins:/opt/airflow/plugins
+      - ./include:/opt/airflow/include
+    ports:
+      - "8082:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "[ -f /opt/airflow/airflow-webserver.pid ]"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Airflow Initialization (para configurar la BD e iniciar el usuario)
+  airflow-init:
+    image: apache/airflow:2.7.3
+    command: bash -c "airflow db migrate && airflow users create --username admin --firstname Airflow --lastname User --role Admin --email admin@example.com -p admin && airflow webserver"
+    depends_on:
+      - postgres
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=SequentialExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres/airflow
+      - AIRFLOW__WEBSERVER__SECRET_KEY=temporal_secret_key_change_me
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./logs:/opt/airflow/logs
+      - ./plugins:/opt/airflow/plugins
+      - ./include:/opt/airflow/include
